@@ -1,6 +1,22 @@
+import re
 import requests
 from django.conf import settings
 from django.utils import timezone
+
+
+def _md(value):
+    """Names and titles typed by people go inside Markdown messages: '_', '*', '`' and
+    '[' would start formatting and make Telegram reject the whole message."""
+    return str(value or '').replace('\\', '\\\\').replace('_', '\\_').replace('*', '\\*') \
+        .replace('`', '\\`').replace('[', '\\[')
+
+
+def _who(user):
+    return _md(user.get_full_name() or user.username)
+
+
+def _words(n):
+    return f"{n} word" if n == 1 else f"{n} words"
 
 
 def _split(text, size=3900):
@@ -163,9 +179,9 @@ def notify_listening(user, attempt, time_info=None):
     pct = round((attempt.score / total) * 100) if total else 0
     _send(
         f"🎧 *LISTENING RESULT*\n\n"
-        f"👤 Student: {user.get_full_name() or user.username}\n"
+        f"👤 Student: {_who(user)}\n"
         f"📅 Date: {_tashkent(attempt.submitted_at)}\n"
-        f"📝 Test: {attempt.test.title}\n\n"
+        f"📝 Test: {_md(attempt.test.title)}\n\n"
         f"✅ Score: *{attempt.score} / {total}*\n"
         f"📊 Accuracy: *{pct}%*\n"
         f"🎯 Est. Band: *{_band(pct):.1f}*"
@@ -181,9 +197,9 @@ def notify_reading(user, attempt, time_info=None):
     pct = round((attempt.score / total_q) * 100) if total_q else 0
     _send(
         f"📖 *READING RESULT*\n\n"
-        f"👤 Student: {user.get_full_name() or user.username}\n"
+        f"👤 Student: {_who(user)}\n"
         f"📅 Date: {_tashkent(attempt.submitted_at)}\n"
-        f"📝 Test: {attempt.test.title}\n\n"
+        f"📝 Test: {_md(attempt.test.title)}\n\n"
         f"✅ Score: *{attempt.score} / {total_q}*\n"
         f"📊 Accuracy: *{pct}%*\n"
         f"🎯 Band: *{_band40(attempt.score, total_q, _READING_40):.1f}*"
@@ -197,9 +213,9 @@ def notify_listening_group(user, part_scores, score, total, time_info=None):
     base = part_scores[0][0].rsplit(',', 1)[0] if part_scores else ''
     _send(
         f"🎧 *LISTENING RESULT*\n\n"
-        f"👤 Student: {user.get_full_name() or user.username}\n"
+        f"👤 Student: {_who(user)}\n"
         f"📅 Date: {_tashkent()}\n"
-        f"📝 Test: {base}\n\n"
+        f"📝 Test: {_md(base)}\n\n"
         f"✅ Score: *{score} / {total}*\n"
         f"{parts}\n"
         f"📊 Accuracy: *{pct}%*\n"
@@ -215,7 +231,7 @@ def notify_writing(user, attempt, time_info=None):
         if not text:
             return f"📌 *{label}* — ⚠️ *NOT WRITTEN (0 words)*"
         short = f" ⚠️ under {min_words}" if words < min_words else ""
-        return f"📌 *{label}*: {words} words{short}"
+        return f"📌 *{label}*: {_words(words)}{short}"
 
     task_times = ""
     if time_info:
@@ -225,17 +241,17 @@ def notify_writing(user, attempt, time_info=None):
             task_times = (f"\n🕐 Task 1 time: {_fmt_duration(tt1)} (recommended 20 min)"
                           f"\n🕐 Task 2 time: {_fmt_duration(tt2)} (recommended 40 min)")
 
-    name = user.get_full_name() or user.username
+    name = user.get_full_name() or user.username      # plain text in the essay messages
     t1, t2 = attempt.task1_text or '', attempt.task2_text or ''
     essays = []
     for label, text in (('Task 1', t1), ('Task 2', t2)):
         if text:
-            essays.append(f"{label} — {name} ({len(text.split())} words)\n\n{text}")
+            essays.append(f"{label} — {name} ({_words(len(text.split()))})\n\n{text}")
     _send(
         f"✍️ *WRITING SUBMISSION*\n\n"
-        f"👤 Student: {name}\n"
+        f"👤 Student: {_md(name)}\n"
         f"📅 Date: {_tashkent(attempt.submitted_at)}\n"
-        f"📝 Test: {attempt.test.title}"
+        f"📝 Test: {_md(attempt.test.title)}"
         f"{_time_block(time_info)}"
         f"{task_times}\n\n"
         f"{summary('Task 1', t1, 150)}\n"
@@ -256,14 +272,28 @@ REASON_LABELS = {
 }
 
 
+def _test_title(test_type, test_id):
+    """'Listening — Practice Test 10.6' instead of 'Listening (#7)'."""
+    try:
+        from listening.models import ListeningTest
+        from reading.models import ReadingTest
+        from writing.models import WritingTest
+        model = {'listening': ListeningTest, 'reading': ReadingTest, 'writing': WritingTest}.get(test_type)
+        title = model.objects.get(pk=int(test_id)).title if model else ''
+        title = re.sub(r'[\s,–—-]*Part\s*\d+\s*$', '', title, flags=re.I)
+        return f"{test_type.capitalize()} — {title}" if title else f"{test_type.capitalize()} (#{test_id})"
+    except Exception:
+        return f"{str(test_type).capitalize()} (#{test_id})"
+
+
 def notify_violation(user, test_type, test_id, reason, count, when=None):
     label = REASON_LABELS.get(reason, reason)
     severity = "🔴 FINAL — TEST AUTO-SUBMITTED & LOCKED" if count >= 3 else f"🟡 Warning {count}/3"
     _send(
         f"⚠️ *VIOLATION DETECTED*\n\n"
-        f"👤 Student: {user.get_full_name() or user.username}\n"
+        f"👤 Student: {_who(user)}\n"
         f"🕒 Time: {_tashkent(when, with_seconds=True)}\n"
-        f"📝 Test: {test_type.capitalize()} (#{test_id})\n"
+        f"📝 Test: {_md(_test_title(test_type, test_id))}\n"
         f"❗ Action: {label}\n"
         f"📊 Status: {severity}"
     )
