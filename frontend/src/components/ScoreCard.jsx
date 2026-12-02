@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 // Official IELTS raw score (out of 40) -> band
 const TABLES = {
@@ -111,6 +113,7 @@ export default function ScoreCard({ title, score, total, detail, onBack, kind, s
 
       <div style={{ marginTop: 20 }}>
         <button onClick={onBack} className="btn btn-primary">← Back to tests</button>
+        <SignOutButton />
       </div>
     </div>
   );
@@ -129,4 +132,16 @@ function groupDetail(detail, sections, kind) {
     return Object.keys(parts).map(p => ({ label: `Part ${p}`, nums: parts[p] }));
   }
   return [{ label: '', nums }];
+}
+
+/* On a shared school computer the next student must not continue under this name */
+export function SignOutButton() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  if (!user || user.is_teacher || user.is_superuser) return null;
+  return (
+    <button onClick={() => { logout(); navigate('/login'); }} className="btn btn-outline" style={{ marginLeft: 8 }}>
+      Finish and sign out
+    </button>
+  );
 }

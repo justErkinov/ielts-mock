@@ -89,14 +89,14 @@ body {
 /* FORMS */
 .form-group { margin-bottom: 16px; }
 .form-group label { display: block; font-size: 13px; font-weight: 500; color: var(--text2); margin-bottom: 5px; }
-.form-group input, .form-group textarea, .inp {
+.form-group input, .form-group textarea, .form-group select, .inp {
   width: 100%; padding: 10px 13px;
   border: 1.5px solid var(--border); border-radius: 8px;
   font-size: 14px; font-family: inherit;
   background: var(--card); color: var(--text); outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
-.form-group input:focus, .form-group textarea:focus, .inp:focus {
+.form-group input:focus, .form-group textarea:focus, .form-group select:focus, .inp:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(29,53,87,0.10);
 }

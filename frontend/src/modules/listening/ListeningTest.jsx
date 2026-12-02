@@ -42,11 +42,12 @@ function parseInstruction(raw = '') {
   return { img, box, lines, letters };
 }
 
-function Instr({ line }) {
+function Instr({ line, id, t }) {
   const parts = line.split(/(ONE WORD AND\/OR A NUMBER|ONE WORD ONLY|NO MORE THAN \w+ WORDS?(?: AND\/OR A NUMBER)?)/i);
   return (
     <p className="rx-instr">
-      {parts.map((p, i) => (/ONE WORD|NO MORE THAN/i.test(p) ? <b key={i}>{p}</b> : <span key={i}>{p}</span>))}
+      {parts.map((p, i) => (/ONE WORD|NO MORE THAN/i.test(p)
+        ? <b key={i}>{t(`${id}-${i}`, p)}</b> : <span key={i}>{t(`${id}-${i}`, p)}</span>))}
     </p>
   );
 }
@@ -79,7 +80,11 @@ export default function ListeningTest() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const preview = isPreview(user);
-  const { onMouseUp, toolbarEl, t } = useHighlighter();
+  const hlState = useState({});
+  const { onMouseUp, onContextMenu, toolbarEl, t } = useHighlighter(hlState);
+  const [hl, setHl] = hlState;
+  const hlRef = useRef(hl);
+  hlRef.current = hl;
 
   const [parts, setParts] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -241,12 +246,12 @@ export default function ListeningTest() {
     if (!started || result || preview) return;
     const save = () => examStore.save(key, {
       startedAt: startedAt.current, answers: answersRef.current, audioIdx,
-      audioTime: audioCur.current, reviewEnds: reviewEndsRef.current,
+      audioTime: audioCur.current, reviewEnds: reviewEndsRef.current, hl: hlRef.current,
     });
     save();
     const iv = setInterval(save, 2000);
     return () => clearInterval(iv);
-  }, [started, result, preview, key, audioIdx, reviewEnds, answers]);
+  }, [started, result, preview, key, audioIdx, reviewEnds, answers, hl]);
 
   /* ---------- navigation ---------- */
   const goTo = n => {
@@ -288,6 +293,7 @@ export default function ListeningTest() {
         setAnswers(saved.answers || {});
         setAudioIdx(Math.min(saved.audioIdx || 0, parts.length - 1));
         resumeAt.current = saved.audioTime || 0;
+        setHl(saved.hl || {});
         if (saved.reviewEnds) { reviewEndsRef.current = saved.reviewEnds; setReviewEnds(saved.reviewEnds); }
       }
       setStarted(true);
@@ -330,7 +336,7 @@ export default function ListeningTest() {
         const field = g.letters ? letterSelect(q, g.letters) : gapInput(q);
         return (
           <div key={q.id} id={`lq-${q.question_number}`}>
-          <NoteHeads heads={heads} />
+          <NoteHeads heads={heads} t={t} id={`h${q.question_number}`} />
           <div className="rx-gapline">
             <span className="rx-bullet">•</span>{' '}
             {g.letters && <span className="rx-num" style={{ marginRight: 6 }}>{q.question_number}</span>}
@@ -352,7 +358,7 @@ export default function ListeningTest() {
           <label key={o} className={`rx-opt ${answers[q.question_number] === o ? 'rx-opt-on' : ''}`}>
             <input type="radio" name={`l${q.question_number}`} checked={answers[q.question_number] === o}
               onChange={() => setAnswer(q.question_number, o)} />
-            <b className="rx-letter">{LETTERS[i]}</b><span>{o}</span>
+            <b className="rx-letter">{LETTERS[i]}</b><span>{t(`o${q.question_number}-${i}`, o)}</span>
           </label>
         ))}
       </div>
@@ -363,7 +369,7 @@ export default function ListeningTest() {
     <>
       <div className="rx-box">
         <b>{g.box || 'Options'}</b>
-        {g.options.map(o => <div key={o.value} className="rx-boxrow"><b>{o.code}</b><span>{o.text}</span></div>)}
+        {g.options.map((o, i) => <div key={o.value} className="rx-boxrow"><b>{o.code}</b><span>{t(`b${g.items[0].question_number}-${i}`, o.text)}</span></div>)}
       </div>
       {g.items.map(q => (
         <div key={q.id} id={`lq-${q.question_number}`} className={`rx-sel ${currentQ === q.question_number ? 'rx-q-cur' : ''}`}>
@@ -383,7 +389,7 @@ export default function ListeningTest() {
   const pct = audio.dur ? Math.min(100, (audio.cur / audio.dur) * 100) : 0;
 
   return (
-    <div className="rx-root" onMouseUp={onMouseUp}>
+    <div className="rx-root" onMouseUp={onMouseUp} onContextMenu={onContextMenu}>
       {preview && <PreviewBadge />}
       <style>{EXAM_CSS}</style>
       <audio ref={audioRef} src={single ? srcOf(parts[0].audio_url) : srcOf(parts[Math.min(audioIdx, parts.length - 1)].audio_url)} preload="auto"
@@ -399,7 +405,7 @@ export default function ListeningTest() {
 
       <header className="rx-header">
         <div className="rx-brand">IELTS</div>
-        <div className="rx-taker">Test taker: <b>{user?.first_name || user?.username}</b></div>
+        <div className="rx-taker">Test taker: <b>{user?.display_name || user?.first_name || user?.username}</b></div>
         <div style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
           {review !== null ? (
             <div className="lx-audio"><span className="lx-audio-state">Recording finished · check your answers</span></div>
@@ -435,7 +441,7 @@ export default function ListeningTest() {
             {groups.map((g, gi) => (
               <div key={gi} className="rx-group">
                 <h3>{g.range}</h3>
-                {g.lines.map(l => <Instr key={l} line={l} />)}
+                {g.lines.map((l, li) => <Instr key={l} line={l} t={t} id={`i${g.items[0].question_number}-${li}`} />)}
                 {g.img && <ZoomableImage src={g.img} alt={`Map for ${g.range}`} height={360} />}
                 {g.style === 'gap' && renderGapGroup(g)}
                 {g.style === 'choice' && g.items.map(renderChoice)}

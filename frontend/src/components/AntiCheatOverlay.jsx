@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { GRACE_SECONDS, MAX_VIOLATIONS } from '../hooks/useAntiCheat';
 
 /**
@@ -39,6 +40,24 @@ export function AudioPrepNote({ prep }) {
   return <p style={{ color: '#047857', fontSize: 13.5, marginBottom: 14 }}>✓ Audio is ready</p>;
 }
 
+/* Who is signed in — so nobody takes a test under the previous student's name */
+export function WhoAmI() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  if (!user || user.is_teacher || user.is_superuser) return null;
+  const name = user.display_name || user.username;
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, background: '#f3f4f6',
+      borderRadius: 8, padding: '10px 12px', marginBottom: 16, fontSize: 13.5 }}>
+      <span>You: <b>{name}</b>{user.group_name ? ` · ${user.group_name}` : ''}</span>
+      <button onClick={() => { logout(); navigate('/login'); }}
+        style={{ border: 'none', background: 'none', color: '#dc2626', fontWeight: 600, cursor: 'pointer', fontSize: 13 }}>
+        Not you? Sign out
+      </button>
+    </div>
+  );
+}
+
 export function FullscreenGate({ onStart, title, resume, prep }) {
   const navigate = useNavigate();
   const rules = [
@@ -58,6 +77,7 @@ export function FullscreenGate({ onStart, title, resume, prep }) {
         <ol style={{ paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 24 }}>
           {rules.map(r => <li key={r} style={{ fontSize: 14, lineHeight: 1.55, color: '#374151' }}>{r}</li>)}
         </ol>
+        <WhoAmI />
         {resume && (
           <p style={{ background: '#ecfdf5', color: '#047857', borderRadius: 8, padding: '10px 12px', fontSize: 13.5, lineHeight: 1.5, marginBottom: 14 }}>
             You already started this test. Your answers are saved and the time continues from where it was.

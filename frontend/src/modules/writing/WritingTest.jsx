@@ -4,6 +4,7 @@ import api from '../../services/api';
 import { useAntiCheat } from '../../hooks/useAntiCheat';
 import { FullscreenGate, ViolationWarning, BlockedScreen } from '../../components/AntiCheatOverlay';
 import { useAuth } from '../../context/AuthContext';
+import { SignOutButton } from '../../components/ScoreCard';
 import {
   EXAM_CSS, ZoomableImage, isPreview, PreviewGate, PreviewBadge,
   postWithRetry, examKey, examStore, SendError,
@@ -192,6 +193,7 @@ export default function WritingTest() {
           Your essays have been sent to your teacher for review.
         </p>
         <button onClick={() => navigate('/writing')} className="btn btn-primary" style={{ justifyContent: 'center' }}>← Back to Writing Tests</button>
+        <SignOutButton />
       </div>
     </div>
   );
@@ -210,7 +212,7 @@ export default function WritingTest() {
       <style>{EXAM_CSS}</style>
       <header className="rx-header">
         <div className="rx-brand">IELTS</div>
-        <div className="rx-taker">Test taker: <b>{user?.first_name || user?.username}</b></div>
+        <div className="rx-taker">Test taker: <b>{user?.display_name || user?.first_name || user?.username}</b></div>
         <div className="rx-title">{test.title}</div>
         <div className={`rx-timer ${timer.low ? 'rx-timer-low' : ''}`}>{timer.display} left</div>
       </header>

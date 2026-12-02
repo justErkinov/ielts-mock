@@ -79,7 +79,7 @@ export default function Navbar() {
             {dark ? '☀️' : '🌙'}
           </button>
           <span className="nav-user" style={{ fontSize: 13, color: 'var(--text2)', padding: '0 4px' }}>
-            {user.username}
+            {user.display_name || user.username}{user.group_name ? ` · ${user.group_name}` : ''}
           </span>
           <button onClick={handleLogout} className="btn btn-outline btn-sm">Sign out</button>
         </div>

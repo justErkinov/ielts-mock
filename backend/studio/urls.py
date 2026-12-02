@@ -4,6 +4,10 @@ from . import views
 urlpatterns = [
     path('info/', views.StudioInfoView.as_view()),
     path('tests/', views.StudioTestsView.as_view()),
+    path('groups/', views.GroupsView.as_view()),
+    path('groups/<int:pk>/', views.GroupView.as_view()),
+    path('entry/', views.EntryView.as_view()),
+    path('entry/new-code/', views.NewCodeView.as_view()),
     path('parse/', views.ParseView.as_view()),
     path('upload/', views.UploadView.as_view()),
     path('upload/start/', views.UploadStartView.as_view()),

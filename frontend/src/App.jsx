@@ -2,7 +2,6 @@ import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
 import Login from './pages/Login';
-import Register from './pages/Register';
 import Home from './pages/Home';
 import ListeningList from './modules/listening/ListeningList';
 import ListeningTest from './modules/listening/ListeningTest';
@@ -38,7 +37,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        <Route path="/register" element={<Navigate to="/login" replace />} />
         <Route path="/*" element={
           <PrivateRoute>
             <>

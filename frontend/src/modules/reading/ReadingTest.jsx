@@ -6,7 +6,7 @@ import ScoreCard from '../../components/ScoreCard';
 import { useAntiCheat } from '../../hooks/useAntiCheat';
 import { FullscreenGate, ViolationWarning, BlockedScreen } from '../../components/AntiCheatOverlay';
 import {
-  addRange, HL_COLORS, HLText, EXAM_CSS, ZoomableImage, isPreview, PreviewGate, PreviewBadge,
+  HLText, EXAM_CSS, useHighlighter, ZoomableImage, isPreview, PreviewGate, PreviewBadge,
   postWithRetry, examKey, examStore, SendError, NoteHeads,
 } from '../../components/examKit';
 
@@ -182,7 +182,6 @@ export default function ReadingTest() {
   const [currentQ, setCurrentQ] = useState(null);
   const [split, setSplit] = useState(50);
   const [hl, setHl] = useState({});
-  const [toolbar, setToolbar] = useState(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [secs, setSecs] = useState(LIMIT);
   const [error, setError] = useState('');
@@ -281,36 +280,9 @@ export default function ReadingTest() {
     return () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
   }, []);
 
-  /* ---------- highlighting ---------- */
-  const onMouseUp = () => {
-    setTimeout(() => {
-      const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || !sel.rangeCount) { setToolbar(null); return; }
-      const range = sel.getRangeAt(0);
-      const el = n => (n.nodeType === 3 ? n.parentElement : n);
-      const box = el(range.startContainer)?.closest('[data-hl]');
-      if (!box || box !== el(range.endContainer)?.closest('[data-hl]')) { setToolbar(null); return; }
-      const pre = document.createRange();
-      pre.selectNodeContents(box);
-      pre.setEnd(range.startContainer, range.startOffset);
-      const start = pre.toString().length;
-      const end = start + range.toString().length;
-      if (!range.toString().trim()) { setToolbar(null); return; }
-      const rect = range.getBoundingClientRect();
-      setToolbar({ key: box.dataset.hl, start, end, x: rect.left + rect.width / 2, y: rect.top });
-    }, 0);
-  };
-
-  const applyHighlight = color => {
-    if (!toolbar) return;
-    const { key, start, end } = toolbar;
-    setHl(h => ({ ...h, [key]: addRange(h[key] || [], { start, end, color }) }));
-    window.getSelection().removeAllRanges();
-    setToolbar(null);
-  };
-
-  const removeHighlight = (key, r) =>
-    setHl(h => ({ ...h, [key]: (h[key] || []).filter(x => x !== r) }));
+  /* ---------- highlighting (select -> right-click: Highlight / Notes, as in the real test) ---------- */
+  const { onMouseUp, onContextMenu, toolbarEl, onMark } = useHighlighter([hl, setHl]);
+  const T = (id, text) => <HLText id={id} text={text} ranges={hl[id]} onMark={onMark} />;
 
   /* ---------- navigation ---------- */
   const goTo = n => {
@@ -385,10 +357,10 @@ export default function ReadingTest() {
         <NoteHeads heads={heads} />
       <div className="rx-gapline">
         <span className="rx-bullet">•</span>{' '}
-        <HLText id={`q${q.question_number}a`} text={parts[0]} ranges={hl[`q${q.question_number}a`]} onRemove={removeHighlight} />
+        <HLText id={`q${q.question_number}a`} text={parts[0]} ranges={hl[`q${q.question_number}a`]} onMark={onMark} />
         {input}
         {parts[1] !== undefined && (
-          <HLText id={`q${q.question_number}b`} text={parts[1]} ranges={hl[`q${q.question_number}b`]} onRemove={removeHighlight} />
+          <HLText id={`q${q.question_number}b`} text={parts[1]} ranges={hl[`q${q.question_number}b`]} onMark={onMark} />
         )}
       </div>
       </div>
@@ -400,7 +372,7 @@ export default function ReadingTest() {
       className={`rx-q ${currentQ === q.question_number ? 'rx-q-cur' : ''}`}>
       <p className="rx-stem">
         {numBadge(q.question_number)}
-        <HLText id={`q${q.question_number}`} text={cleanText(q.question_text)} ranges={hl[`q${q.question_number}`]} onRemove={removeHighlight} />
+        <HLText id={`q${q.question_number}`} text={cleanText(q.question_text)} ranges={hl[`q${q.question_number}`]} onMark={onMark} />
       </p>
       <div className="rx-opts">
         {opts.map((o, i) => (
@@ -408,7 +380,7 @@ export default function ReadingTest() {
             <input type="radio" name={`q${q.question_number}`} checked={answers[q.question_number] === o}
               onChange={() => setAnswer(q.question_number, o)} />
             {labels && <b className="rx-letter">{labels[i]}</b>}
-            <span>{o}</span>
+            <span>{T(`o${q.question_number}-${i}`, o)}</span>
           </label>
         ))}
       </div>
@@ -416,14 +388,14 @@ export default function ReadingTest() {
   );
 
   return (
-    <div className="rx-root" onMouseUp={onMouseUp}>
+    <div className="rx-root" onMouseUp={onMouseUp} onContextMenu={onContextMenu}>
       {preview && <PreviewBadge />}
       <style>{EXAM_CSS}</style>
 
       {/* Header */}
       <header className="rx-header">
         <div className="rx-brand">IELTS</div>
-        <div className="rx-taker">Test taker: <b>{user?.first_name || user?.username}</b></div>
+        <div className="rx-taker">Test taker: <b>{user?.display_name || user?.first_name || user?.username}</b></div>
         <div className="rx-title">{test.title}</div>
         <div className={`rx-timer ${secs < 300 ? 'rx-timer-low' : ''}`}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><polyline points="12,6 12,12 16,14" /></svg>
@@ -440,7 +412,7 @@ export default function ReadingTest() {
           </div>
           <div className="rx-ptitle">
             <h2>{passage.title}</h2>
-            <span className="rx-hint">Select text to highlight · click a highlight to remove it</span>
+            <span className="rx-hint">Select text, then right-click: Highlight or Notes</span>
           </div>
           <div className="rx-passage">
             {paragraphs.map((p, i) => {
@@ -449,7 +421,7 @@ export default function ReadingTest() {
               return (
                 <p key={i}>
                   {m && <b className="rx-plabel">{m[1]}</b>}
-                  <HLText id={`p${part}-${i}`} text={body} ranges={hl[`p${part}-${i}`]} onRemove={removeHighlight} />
+                  <HLText id={`p${part}-${i}`} text={body} ranges={hl[`p${part}-${i}`]} onMark={onMark} />
                 </p>
               );
             })}
@@ -464,7 +436,7 @@ export default function ReadingTest() {
           {groups.map((g, gi) => (
             <div key={gi} className="rx-group">
               <h3>{g.range}</h3>
-              {g.lines.map(l => <p key={l} className="rx-instr">{l}</p>)}
+              {g.lines.map((l, li) => <p key={l} className="rx-instr">{T(`i${g.items[0].question_number}-${li}`, l)}</p>)}
               {g.img && <ZoomableImage src={g.img} alt={g.range} height={340} />}
               {g.legend && (
                 <table className="rx-legend"><tbody>
@@ -482,7 +454,7 @@ export default function ReadingTest() {
                   <div className="rx-box">
                     <b>{g.boxTitle}</b>
                     {g.options.map(o => (
-                      <div key={o.value} className="rx-boxrow"><b>{o.code}</b><span>{o.text}</span></div>
+                      <div key={o.value} className="rx-boxrow"><b>{o.code}</b><span>{T(`b${g.items[0].question_number}-${o.code}`, o.text)}</span></div>
                     ))}
                   </div>
                   {g.items.map((q, i) => (
@@ -490,7 +462,7 @@ export default function ReadingTest() {
                       className={`rx-sel ${currentQ === q.question_number ? 'rx-q-cur' : ''}`}>
                       {numBadge(q.question_number)}
                       <span className="rx-sel-label">
-                        <HLText id={`q${q.question_number}`} text={g.labels[i]} ranges={hl[`q${q.question_number}`]} onRemove={removeHighlight} />
+                        <HLText id={`q${q.question_number}`} text={g.labels[i]} ranges={hl[`q${q.question_number}`]} onMark={onMark} />
                       </span>
                       <select value={answers[q.question_number] || ''}
                         onFocus={() => setCurrentQ(q.question_number)}
@@ -544,14 +516,7 @@ export default function ReadingTest() {
         </button>
       </footer>
 
-      {/* Highlight toolbar */}
-      {toolbar && (
-        <div className="rx-toolbar" style={{ left: toolbar.x, top: Math.max(8, toolbar.y - 46) }}
-          onMouseDown={e => e.preventDefault()} onMouseUp={e => e.stopPropagation()}>
-          <button onClick={() => applyHighlight('yellow')}><i style={{ background: HL_COLORS.yellow }} />Highlight</button>
-          <button onClick={() => applyHighlight('red')}><i style={{ background: HL_COLORS.red }} />Important</button>
-        </div>
-      )}
+      {toolbarEl}
 
       {/* Submit confirmation */}
       {confirmOpen && (

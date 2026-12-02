@@ -502,3 +502,112 @@ class WritingStudioView(APIView):
             test.task1_image = None   # the picture now lives in the [img:...] link
         test.save()
         return Response({'id': test.pk, 'saved': True, 'warnings': errors + warnings})
+
+
+# ------------------------------------------------------------------ groups and entry code
+
+class GroupsView(APIView):
+    """The groups / classes students choose when they enter."""
+    permission_classes = [IsTeacher]
+
+    def get(self, request):
+        from users.models import StudentGroup
+        from django.db.models import Count
+        rows = StudentGroup.objects.annotate(n=Count('students')).order_by('-is_active', 'name')
+        return Response([{'id': g.pk, 'name': g.name, 'is_active': g.is_active, 'students': g.n} for g in rows])
+
+    def post(self, request):
+        from users.models import StudentGroup
+        name = ' '.join(str(request.data.get('name') or '').split())[:60]
+        if not name:
+            return Response({'error': 'Write the group name, e.g. "IELTS-1" or "11-A".'}, status=400)
+        g = StudentGroup.objects.filter(name__iexact=name).first()
+        if g:
+            if g.is_active:
+                return Response({'error': f'The group "{g.name}" already exists.'}, status=400)
+            g.is_active = True
+            g.save()
+        else:
+            g = StudentGroup.objects.create(name=name)
+        return Response({'id': g.pk, 'name': g.name, 'is_active': True, 'students': g.students.count()})
+
+
+class GroupView(APIView):
+    permission_classes = [IsTeacher]
+
+    def _get(self, pk):
+        from users.models import StudentGroup
+        try:
+            return StudentGroup.objects.get(pk=pk)
+        except StudentGroup.DoesNotExist:
+            raise Http404
+
+    def patch(self, request, pk):
+        from users.models import StudentGroup
+        g = self._get(pk)
+        if 'name' in request.data:
+            name = ' '.join(str(request.data.get('name') or '').split())[:60]
+            if not name:
+                return Response({'error': 'The name cannot be empty.'}, status=400)
+            if StudentGroup.objects.filter(name__iexact=name).exclude(pk=g.pk).exists():
+                return Response({'error': f'The group "{name}" already exists.'}, status=400)
+            g.name = name
+        if 'is_active' in request.data:
+            g.is_active = bool(request.data.get('is_active'))
+        g.save()
+        return Response({'id': g.pk, 'name': g.name, 'is_active': g.is_active, 'students': g.students.count()})
+
+    def delete(self, request, pk):
+        g = self._get(pk)
+        if g.students.exists():          # keep the students' results linked: just hide the group
+            g.is_active = False
+            g.save()
+            return Response({'hidden': True})
+        g.delete()
+        return Response(status=204)
+
+
+def _entry_state():
+    from django.utils import timezone
+    from users.models import EntrySettings, ExamCode
+    c = ExamCode.objects.filter(expires_at__gt=timezone.now()).first()
+    return {'code_required': EntrySettings.get().code_required,
+            'code': {'code': c.code, 'expires_at': c.expires_at} if c else None}
+
+
+class EntryView(APIView):
+    """Whether students need a code, and today's code."""
+    permission_classes = [IsTeacher]
+
+    def get(self, request):
+        return Response(_entry_state())
+
+    def post(self, request):
+        from users.models import EntrySettings
+        s = EntrySettings.get()
+        s.code_required = bool(request.data.get('code_required'))
+        s.save()
+        return Response(_entry_state())
+
+
+class NewCodeView(APIView):
+    """A new 4-digit code; the previous one stops working."""
+    permission_classes = [IsTeacher]
+
+    def post(self, request):
+        import random
+        from datetime import timedelta
+        from django.utils import timezone
+        from users.models import ExamCode
+        try:
+            hours = max(1, min(24 * 7, int(request.data.get('hours') or 3)))
+        except (TypeError, ValueError):
+            hours = 3
+        now = timezone.now()
+        old = set(ExamCode.objects.filter(expires_at__gt=now).values_list('code', flat=True))
+        ExamCode.objects.filter(expires_at__gt=now).update(expires_at=now)
+        code = f'{random.randint(1000, 9999)}'
+        while code in old:
+            code = f'{random.randint(1000, 9999)}'
+        ExamCode.objects.create(code=code, created_by=request.user, expires_at=now + timedelta(hours=hours))
+        return Response(_entry_state())

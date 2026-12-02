@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { KINDS, Modal, STUDIO_CSS, errText } from './studioKit';
+import EntryPanel from './EntryPanel';
 
 const previewUrl = t => `/${t.kind}/${t.id}?preview=1`;
 
@@ -48,6 +49,8 @@ export default function StudioHome() {
       <p className="text-muted" style={{ marginBottom: 20 }}>
         Add a test from a PDF or Word file, or by pasting the questions and the answer key. Students only see a test after you publish it.
       </p>
+
+      <EntryPanel />
 
       <div className="st-new">
         {Object.entries(KINDS).map(([k, v]) => (

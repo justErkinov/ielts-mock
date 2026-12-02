@@ -12,7 +12,10 @@ def _md(value):
 
 
 def _who(user):
-    return _md(user.get_full_name() or user.username)
+    """'Ali Valiyev (IELTS-1)' — the group helps the teacher find the student."""
+    name = user.get_full_name() or user.username
+    group = getattr(user, 'group', None) if getattr(user, 'group_id', None) else None
+    return _md(f"{name} ({group.name})" if group else name)
 
 
 def _words(n):
@@ -249,7 +252,7 @@ def notify_writing(user, attempt, time_info=None):
             essays.append(f"{label} — {name} ({_words(len(text.split()))})\n\n{text}")
     _send(
         f"✍️ *WRITING SUBMISSION*\n\n"
-        f"👤 Student: {_md(name)}\n"
+        f"👤 Student: {_who(user)}\n"
         f"📅 Date: {_tashkent(attempt.submitted_at)}\n"
         f"📝 Test: {_md(attempt.test.title)}"
         f"{_time_block(time_info)}"

@@ -11,7 +11,13 @@ FAIL_WINDOW = 5 * 60    # ... within 5 minutes, then wait
 from .serializers import RegisterSerializer, UserSerializer
 
 class RegisterView(APIView):
+    """Closed: students enter with name + group + the teacher's code (see entry.py).
+    Kept so an old app version gets a clear answer instead of an error page."""
     def post(self, request):
+        return Response({'error': 'Registration is closed. Enter with your name, group and the code from your teacher.'},
+                        status=403)
+
+    def _old_post(self, request):
         serializer = RegisterSerializer(data=request.data)
         if serializer.is_valid():
             user = serializer.save()

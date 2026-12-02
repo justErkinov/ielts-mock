@@ -27,5 +27,15 @@ class RegisterSerializer(serializers.ModelSerializer):
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'phone', 'first_name', 'is_teacher', 'is_superuser']
+        fields = ['id', 'username', 'email', 'phone', 'first_name', 'last_name', 'is_teacher', 'is_superuser',
+                  'group_name', 'display_name']
         read_only_fields = ['is_teacher', 'is_superuser']
+
+    group_name = serializers.SerializerMethodField()
+    display_name = serializers.SerializerMethodField()
+
+    def get_group_name(self, u):
+        return u.group.name if u.group_id else ''
+
+    def get_display_name(self, u):
+        return u.get_full_name() or u.username

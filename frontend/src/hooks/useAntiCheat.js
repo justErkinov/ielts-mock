@@ -110,6 +110,7 @@ export function useAntiCheat({ active, onBlocked, testType, testId, persistKey }
       }
     };
     const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+    const noMenu = (e) => { e.preventDefault(); };   // the exam shows its own Highlight / Notes menu
     const onCopy = (e) => { if (!isEditable(e.target)) stop(e); };
 
     const onKeyDown = (e) => {
@@ -138,7 +139,7 @@ export function useAntiCheat({ active, onBlocked, testType, testId, persistKey }
     window.addEventListener('blur', onBlur);
     document.addEventListener('fullscreenchange', onFullscreen);
     document.addEventListener('webkitfullscreenchange', onFullscreen);
-    document.addEventListener('contextmenu', stop, true);
+    document.addEventListener('contextmenu', noMenu, true);
     document.addEventListener('copy', onCopy, true);
     document.addEventListener('cut', stop, true);
     document.addEventListener('paste', stop, true);
@@ -153,7 +154,7 @@ export function useAntiCheat({ active, onBlocked, testType, testId, persistKey }
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('fullscreenchange', onFullscreen);
       document.removeEventListener('webkitfullscreenchange', onFullscreen);
-      document.removeEventListener('contextmenu', stop, true);
+      document.removeEventListener('contextmenu', noMenu, true);
       document.removeEventListener('copy', onCopy, true);
       document.removeEventListener('cut', stop, true);
       document.removeEventListener('paste', stop, true);

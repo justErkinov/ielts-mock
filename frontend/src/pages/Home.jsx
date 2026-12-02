@@ -23,7 +23,7 @@ export default function Home() {
       {/* Hero */}
       <div style={{ marginBottom: 36 }}>
         <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 6 }}>
-          Welcome back, <strong style={{ color: 'var(--primary)' }}>{user?.username}</strong>
+          Welcome, <strong style={{ color: 'var(--primary)' }}>{user?.first_name || user?.username}</strong>
         </div>
         <h1 style={{ fontSize: 28, fontWeight: 700, color: 'var(--text)', lineHeight: 1.2, marginBottom: 8 }}>
           Practice for IELTS<br />the right way

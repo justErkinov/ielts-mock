@@ -69,15 +69,9 @@ class AuthTests(Base):
             a.post('/api/users/login/', {'username': 'ali', 'password': 'bad'})
         self.assertEqual(a.post('/api/users/login/', {'username': 'ali', 'password': 'StudentPass1!'}).status_code, 429)
 
-    def test_register_checks_password_and_name(self):
-        a = client()
-        r = a.post('/api/users/register/', {'username': 'new', 'email': 'n@n.uz', 'password': '12345678'})
-        self.assertEqual(r.status_code, 400)
-        r = a.post('/api/users/register/', {'username': 'ALI', 'email': 'n@n.uz', 'password': 'Gr8Passw0rd!'})
-        self.assertIn('username', r.data)
-        r = a.post('/api/users/register/', {'username': 'new', 'email': 'n@n.uz', 'password': 'Gr8Passw0rd!'})
-        self.assertIn(r.status_code, (200, 201), r.data)
-        self.assertIn('token', r.data)
+    def test_open_registration_is_closed(self):
+        r = client().post('/api/users/register/', {'username': 'new', 'email': 'n@n.uz', 'password': 'Gr8Passw0rd!'})
+        self.assertEqual(r.status_code, 403)
 
     def test_me_shows_role(self):
         self.assertTrue(self.t.get('/api/users/me/').data['is_teacher'])
